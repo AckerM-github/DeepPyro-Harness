@@ -127,8 +127,8 @@ class DeepPyroApp(PanelLayer):
             self.conversation.add_error(message)
             splash = self._splash_screen()
             if splash is not None:
-                # Keep the entry points alive: the web host boots its own kernel
-                # and may still work when the terminal runtime cannot start.
+                # Keep the splash up so the boot failure stays readable until
+                # the user dismisses it into the (degraded) chat.
                 splash.set_notice(message)
             self.refresh_status()
             return
@@ -177,11 +177,7 @@ class DeepPyroApp(PanelLayer):
         return None
 
     def _on_splash_closed(self, result: Any = None) -> None:
-        # F1 on the splash leaves Textual entirely: main() hands the process to
-        # the loopback web host after run() returns this marker.
-        if result == "web":
-            self.exit("web")
-            return
+        # The splash is a pure brand page now: every dismissal lands in the chat.
         if self._prompt is not None:
             self._prompt.focus()
 

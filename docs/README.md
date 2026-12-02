@@ -1,20 +1,21 @@
-# DeepPyro 文档地图（0.3.0）
+# DeepPyro 文档地图（0.4.0）
 
-> **状态**：现行文档入口 · **版本**：0.3.0 native-only · **最后核对**：2026-11-20
+> **状态**：现行文档入口 · **版本**：0.4.0 两产品线 · **最后核对**：2026-12-02
 >
 > 本文件回答三个问题：先读什么、每类文档的权威性是什么、过时文档去哪里。具体规格状态以
 > [spec/README.md](spec/README.md) 为准；发布范围与遗留项以
-> [release/0.3.0.md](release/0.3.0.md) 为准。
+> [release/0.4.0.md](release/0.4.0.md) 为准。
 
 ## 1. 先读这五份
 
 | 顺序 | 文档 | 读它来了解 |
 | --- | --- | --- |
 | 1 | [README.md](../README.md) | 安装、三个入口、当前能力与 0.3.0 定位 |
-| 2 | [release/0.3.0.md](release/0.3.0.md) | 破坏性变更、native-only 边界、验收门禁、已知限制 |
+| 2 | [release/0.4.0.md](release/0.4.0.md) | 两产品线变更、迁移说明、验收门禁、已知限制 |
 | 3 | [adr/0001-three-track-native-agent.md](adr/0001-three-track-native-agent.md) | 为什么做 native 契约、三条主线与里程碑 |
+| 4 | [adr/0002-desktop-and-tui-two-products.md](adr/0002-desktop-and-tui-two-products.md) | 为什么放弃浏览器入口、收敛为 TUI + 桌面两产品 |
 | 4 | [native/schema.md](native/schema.md) | native session schema 1 的唯一契约正文 |
-| 5 | [spec/web.md](spec/web.md) | Web 宿主：React SPA 静态产物、回环 JSON API/SSE、安全模型与打包 |
+| 5 | [spec/web.md](spec/web.md) | 桌面应用内嵌宿主：React SPA 静态产物、回环 JSON API/SSE、安全模型与打包 |
 
 插件作者从 [plugins/README.md](plugins/README.md) 开始；从 v2 升级到 API v3 看
 [plugins/migration-v2-v3.md](plugins/migration-v2-v3.md)。0.2 及更早的旧形状只保留在
@@ -39,10 +40,10 @@
 | --- | --- | --- |
 | [spec/](spec/) | 现行功能规格与状态索引 | [spec/README.md](spec/README.md) |
 | [native/](native/) | schema 1 契约、实现/录制说明、覆盖与重录说明 | [native/schema.md](native/schema.md)、[native/coverage.md](native/coverage.md) |
-| [guides/](guides/) | 面向使用者的操作指南：Web UI、配置迁移、bundle digest/签名、Windows 沙箱边界 | [guides/web-ui.md](guides/web-ui.md) |
+| [guides/](guides/) | 面向使用者的操作指南：桌面应用、配置迁移、bundle digest/签名、Windows 沙箱边界 | [guides/web-ui.md](guides/web-ui.md) |
 | [adr/](adr/) | 架构决策记录 | [ADR 0001](adr/0001-three-track-native-agent.md) |
 | [plugins/](plugins/) | 插件作者指南与 v2→v3 迁移 | [plugins/README.md](plugins/README.md) |
-| [release/](release/) | 0.3.0 发布说明；0.2.0 历史账本与去品牌审计 | [release/0.3.0.md](release/0.3.0.md) |
+| [release/](release/) | 0.4.0 发布说明；0.3.0/0.2.0 历史账本与去品牌审计 | [release/0.4.0.md](release/0.4.0.md) |
 | [ops/](ops/) | 遥测、数据与运维边界 | [ops/telemetry.md](ops/telemetry.md) |
 | [design/](design/) | 0.3 迁移设计：TUI native、provider port、native host、v4 删除清单、React SPA 架构 | [design/tui-native-runtime.md](design/tui-native-runtime.md)、[design/react-web-ui.md](design/react-web-ui.md) |
 | [archive/](archive/) | 历史研究/审计 + 归档索引 | [archive/README.md](archive/README.md) |
@@ -86,6 +87,7 @@
 
 | 日期 | 变更 |
 | --- | --- |
+| 2026-12-02 | 0.4.0 两产品线：新增 ADR 0002 与 release/0.4.0.md；README、web 指南/规格/设计文档改为桌面应用；删除浏览器入口与 F1/F2 表述。 |
 | 2026-11-20 | Web UI 文档切到 React SPA：重写 `spec/web.md` 与 `guides/web-ui.md`，删除 `design/nicegui-web-ui.md`、新增 `design/react-web-ui.md`；README 补前端构建与静态产物说明。 |
 | 2026-11-19 | 0.3.0 native-only：删除 v4 文档与回退/会话迁移说明；新增 Web UI 规格/指南与旧配置自动升级指南；重写本入口与 release note。 |
 | 2026-11-18 | 新增 [guides/](guides/) 目录；状态标签区分 native 默认与 TUI 仍 v4；目录地图补 guides 行。 |

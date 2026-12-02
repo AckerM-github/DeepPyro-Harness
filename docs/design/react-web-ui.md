@@ -1,4 +1,4 @@
-# React SPA Web UI（0.3.0 现行实现）
+# React SPA Web UI（0.4.0 桌面壳内嵌实现）
 
 > **状态**：现行实现说明（非契约） · **层级**：设计说明 · **最后核对**：2026-11-20
 > 功能契约见 [spec/web.md](../spec/web.md)；使用步骤见 [guides/web-ui.md](../guides/web-ui.md)。
@@ -117,6 +117,22 @@ turn 内的 reasoning、工具调用与中间文本收进可折叠过程层，�
 - 若未构建：`GET /` 返回 503 `Web UI is not built. Run pnpm build in web/.`，不会 500。
 - PyInstaller 冻结包（`packaging/`）目前只收集 bundle/certifi/tzdata；**冻结发行版需要额外
   收集 `web/ui/static`**，这是已知打包 TODO，不影响 wheel 发行。
+
+## 桌面壳（0.4.0）
+
+0.4.0 起这份 SPA 不再是浏览器页面，而是桌面应用的内嵌界面：**pywebview 窗口 + WebView2**
+（Windows）渲染同一份 `src/deeppyro/web/ui/static/` 产物。浏览器入口（`python -m deeppyro.web`）
+已删除，`WebHost` 只作为内部库被桌面进程启动。
+
+- **进程模型**：主线程跑 pywebview GUI 循环；后台线程 `asyncio.run(WebHost.start(...))`，就绪后
+  主线程 `load_url` 到 `http://127.0.0.1:<port>/?token=...`，窗口关闭时停 host 并回收线程。
+- **安全模型不变**：回环绑定 + 每进程一次性 token + HttpOnly cookie；用户不再看到 URL。
+- **打包**：`packaging/deeppyro-desktop.spec`（windowed）必须收集 `web/ui/static`，否则窗口
+  显示 503 `Web UI is not built`；这是 0.3.0 遗留的打包 TODO，0.4.0 在桌面 spec 里关闭。
+- **调试**：`dpyro-desktop --debug` 打开 WebView2 DevTools；无窗口自检用 `--probe`。
+- **E2E**：CDP 脚本改走 WebView2 remote debugging
+  （`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=...`）。
+- **不变的部分**：SPA 路由、JSON API/SSE 契约、`liveTurn.ts` 客户端状态机、视觉 token 全部沿用。
 
 ## 视觉语言
 

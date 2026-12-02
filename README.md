@@ -1,13 +1,15 @@
 # DeepPyro Harness (deeppyro)
 
-**纯 Python、原生（native-only）的本地 agent harness**：同一个 native 运行时驱动终端 TUI、headless 与
-仅回环的 Web UI。0.3.0 删除了旧 v4 会话栈与全部兼容开关，插件化、Python 化、AI 原生是三条产品主线。
+**纯 Python、原生（native-only）的本地 agent harness**：同一个 native 运行时驱动终端 TUI 与
+桌面应用（pywebview + WebView2）。插件化、Python 化、AI 原生是三条产品主线。
 
-> **0.3.0 状态**：native-only 硬切完成。TUI、headless、Web 三条入口都读写 schema 1 的
-> `~/.dpro/sessions/<id>.jsonl`；`--legacy-v4`、`--native-loop`、`DEEPPYRO_NATIVE_LOOP`、
-> `DEEPPYRO_TUI_NATIVE` 与 `dpyro migrate` 均已删除。旧 v4 会话不再可读，升级前请保留备份。
-> 设计原因见 [ADR 0001](docs/adr/0001-three-track-native-agent.md)，逐项状态见
-> [0.3.0 release note](docs/release/0.3.0.md)。
+> **0.4.0 状态**：分发收敛为两个 exe —— `dpyro.exe`（TUI，含 headless 模式）与
+> `dpyro-desktop.exe`（桌面应用）。浏览器 Web 入口已移除（`python -m deeppyro.web` 不再存在，
+> `deeppyro.web` 仅作为桌面应用的内部库）；TUI 启动页是纯品牌页，按任意键进入，没有 F1/F2。
+> 两个产品都读写 schema 1 的 `~/.dpro/sessions/<id>.jsonl`；0.3.0 的旧 v4 删除与兼容开关
+> 清理保持不变。设计原因见 [ADR 0001](docs/adr/0001-three-track-native-agent.md)、
+> [ADR 0002](docs/adr/0002-desktop-and-tui-two-products.md)，变更清单见
+> [0.4.0 release note](docs/release/0.4.0.md)。
 
 ## 三条主线
 
@@ -17,32 +19,35 @@
 | **插件化** | 一切能力经插件贡献；无参 `setup(self)`、typed `inject`/`ctx.get`、声明式 bundle、能力清单 | `src/deeppyro/api/`、`kernel/`、`plugins/`、`bundles/` |
 | **AI 原生** | 会话只记事实；token/时延/重试进本地 trace；可回放、可断点续跑、可评测 | `observability/`、`context/`、`eval/`、`memory/` |
 
-## 三个入口，一个运行时
+## 两个产品，一个运行时
 
-| 入口 | 用途 | 启动方式 |
+| 产品 | 用途 | 产物 / 启动方式 |
 | --- | --- | --- |
-| **TUI** | 日常交互、会话管理、team/subagent、goal、hooks、PTC | `dpyro`（默认终端） |
-| **Web UI** | React/Vite 单页应用外壳；只监听 `127.0.0.1`，三栏会话/聊天/检查器 + 命令面板与设置覆盖层 | TUI 启动页按 **F1**，或 `python -m deeppyro.web` |
-| **headless** | 脚本/CI；人类摘要或 NDJSON | `dpyro --headless "..."` |
+| **TUI** | 日常交互、会话管理、team/subagent、goal、hooks、PTC；含 `--headless` 脚本/CI 模式 | `dpyro.exe`（console）；`uv run dpyro` |
+| **桌面应用** | React/Vite 单页应用 + 工具/审批卡 + 命令面板 + 全量设置页 | `dpyro-desktop.exe`（windowed，onedir）；`uv run dpyro-desktop` |
 
-启动页：**F1 = Web，F2 / Enter = 终端**。Web 进程由宿主显式启动，不监听时只是一个惰性插件；
-页面只负责发命令、订阅 SSE、回放 native facts，所有会话状态都在 append-only 日志里。
-Web UI 是 React + TypeScript + Vite 的单页应用：提供真实会话、流式聊天、工具/审批卡、命令面板和
-全量设置页；FastAPI + uvicorn 只提供回环 JSON API 与 SSE，所有会话状态仍在 native 日志里。
-前端源码在 `web/`，构建产物提交在 `src/deeppyro/web/ui/static/`，随 wheel 一起发布。
+两个产品共享同一个 native 运行时与 `~/.dpro/sessions/<id>.jsonl`：会话只记事实，终端/页面只负责
+发命令、订阅事件、回放 native facts。TUI 启动页是纯品牌页，**按任意键进入**，没有 F1/F2。
+
+桌面应用用 **pywebview + WebView2** 承载同一份 React SPA：窗口在主线程，内嵌的 FastAPI + uvicorn
+`WebHost` 在后台线程提供回环 JSON API 与 SSE；对用户不暴露端口与 token，安全模型仍是
+`127.0.0.1` + 每进程一次性 token + HttpOnly cookie。浏览器入口（`python -m deeppyro.web`）已移除，
+`deeppyro.web` 只是桌面应用的内部库。
 
 ```powershell
 uv sync
 uv run dpyro                       # TUI
 uv run dpyro --headless "总结这个仓库的目录结构"
-uv run python -m deeppyro.web --port 0 --cwd .
+uv sync --extra desktop
+uv run dpyro-desktop               # 桌面应用（开发态）
 ```
 
-Web 默认绑定随机回环端口并打印带一次性 bearer token 的 URL；首次页面把 token 换成 HttpOnly cookie。`--host` 只接受 `127.0.0.1`/`localhost`，没有 TLS、没有远程绑定选项。详见 [Web UI 指南](docs/guides/web-ui.md)。
+桌面版提供无窗口自检 `dpyro-desktop --probe`（启动内嵌 host、端口就绪后退出 0），供打包链与
+CI 冒烟。使用说明见 [桌面应用指南](docs/guides/web-ui.md)（文件名保留，内容已改为桌面版）。
 
-### Web UI 前端构建（仅修改 `web/` 时需要）
+### 前端构建（仅修改 `web/` 时需要）
 
-运行仓库中已有的 wheel 或直接 `uv run python -m deeppyro.web` 不需要 Node.js；只有修改
+运行已构建的 wheel / 两个 exe 不需要 Node.js；只有修改
 `web/` 下的前端源码后才需要重新构建。要求 Node.js 20.19+ 与 pnpm：
 
 ```powershell
@@ -52,7 +57,7 @@ pnpm build        # = tsc --noEmit && vite build，输出到 src/deeppyro/web/ui
 ```
 
 产物目录 `src/deeppyro/web/ui/static/`（`index.html` + 哈希命名的 `assets/`）是提交进仓库的
-构建产物，wheel 会原样收录；如果目录缺失，Web 宿主会返回 503 并提示先运行 `pnpm build`。
+构建产物，wheel 与两个 exe 都会收录；桌面版打包必须显式收集该目录，否则窗口显示 503 `Web UI is not built`。
 前端布局、API/SSE 契约与打包说明见 [docs/spec/web.md](docs/spec/web.md) 与
 [docs/design/react-web-ui.md](docs/design/react-web-ui.md)。
 
@@ -158,6 +163,14 @@ uv sync
 uv run pytest                                   # 全量测试
 uv run dpyro                                    # 本地跑 TUI
 uv run dpyro --headless --provider local "hi"   # 本地端点冒烟
+
+# 桌面应用（Windows，需要 WebView2）
+uv sync --extra desktop
+uv run dpyro-desktop --probe     # 无窗口自检，退出 0 表示内嵌宿主就绪
+
+# 打包两个产品
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Product tui
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Product desktop
 ```
 
 ### 四道门禁（与 CI 相同）
@@ -221,9 +234,9 @@ class GreetPlugin(Plugin):
   显式 bundle → `plugins.toml`，同 `id` 的 patch 语义见 `docs/spec/plugin-core.md` §3。
 - 插件作者指南：`docs/plugins/README.md`；v2→v3 迁移：`docs/plugins/migration-v2-v3.md`。
 
-## 已知限制（0.3.0）
+## 已知限制（0.4.0）
 
-> 逐项清单、边界与证据见 [0.3.0 release note](docs/release/0.3.0.md) §5。
+> 逐项清单、边界与证据见 [0.4.0 release note](docs/release/0.4.0.md) §5。
 
 - **native-only 是硬切**：旧 `session.v4.jsonl`（含 `.zstd`）不再读取，也没有迁移命令；需要旧对话请从备份恢复。
 - **插件 API v3 是硬切**：v1/v2 插件、带位置参数的 `setup`、`api_version < 3` 的 bundle 在加载期被拒绝；
@@ -231,9 +244,10 @@ class GreetPlugin(Plugin):
 - **配置严格 snake_case**：`load_config` 对 camelCase 键与 schema 表内未知键直接抛 `ConfigError`；
   CLI 首次启动会把 0.2.x 旧配置原地升级并写 `.bak` 备份（见 `docs/guides/config-migration.md`）。
   顶层插件 section 与文档化的 adapter 选项是仅有的开放边界。
-- **Web UI 是本地单用户外壳**：只绑定回环、明文 HTTP、无 TLS、单 attached session；
-  SSE journal 在进程内，重启后靠 timeline 回放。审批只覆盖宿主发起的工具调用，
-  无多会话并行/附件上传/compaction UI。
+- **无浏览器入口**：`python -m deeppyro.web` 已删除；桌面应用是唯一图形界面，依赖 Windows
+  WebView2 Runtime（Win11 自带，Win10 1803+ 通常随 Edge 提供）。
+- **桌面版是本地单用户外壳**：进程内仍起回环 HTTP（只绑 127.0.0.1，无 TLS），单 attached
+  session；无多会话并行/附件上传/compaction UI。桌面壳暂不做自动更新/签名/单实例/托盘。
 - **观测默认本地**：usage/trace 只写本机，不含正文；OTLP 导出默认关闭。
 - **memory 仍是 SQLite FTS5**：有 `memory_search`/`memory_add`，无 embedding/向量检索。
 - **Windows 沙箱**：`enforcement=partial`（受限 token/ACL），不是完整 OS 级隔离。
@@ -249,10 +263,12 @@ class GreetPlugin(Plugin):
 | `docs/native/schema.md` | **当前会话契约**：header/envelope/EventKind/Message/fold/trace/fork |
 | `docs/native/README.md` | native 交付、录制基线、验证与状态账本 |
 | `docs/spec/web.md` | Web 宿主规格：路由、SSE、安全模型 |
-| `docs/guides/web-ui.md` | Web UI 使用与安全边界 |
+| `docs/guides/web-ui.md` | 桌面应用使用与安全边界 |
 | `docs/spec/README.md` | 全部规格的状态索引 |
 | `docs/plugins/README.md` | 插件作者指南（模板、setup、typed inject、bundle、扩展点） |
 | `docs/release/0.3.0.md` | 0.3.0 release note：破坏性变更、验收门禁、已知限制 |
+| `docs/release/0.4.0.md` | 0.4.0 两产品线、迁移说明与验收门禁 |
+| `docs/adr/0002-desktop-and-tui-two-products.md` | 为什么放弃浏览器入口、选择 pywebview |
 | `docs/adr/0001-three-track-native-agent.md` | 三线决策记录（权威） |
 
 ## 命名

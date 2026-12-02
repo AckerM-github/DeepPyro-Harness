@@ -1,7 +1,8 @@
-"""The TUI process entry point: splash F1 hands the process to the web host."""
+"""The TUI process entry point: one terminal app, no web hand-off."""
 
 from __future__ import annotations
 
+import sys
 from typing import Any, ClassVar
 
 import pytest
@@ -11,7 +12,7 @@ from deeppyro.tui import main as main_module
 
 class FakeApp:
     instances: ClassVar[list[FakeApp]] = []
-    result: ClassVar[Any] = "terminal"
+    result: ClassVar[Any] = None
 
     def __init__(self, **kwargs: Any) -> None:
         self.kwargs = kwargs
@@ -21,29 +22,30 @@ class FakeApp:
         return self.result
 
 
+class _ForbiddenWebLaunch:
+    """Meta-path hook that fails the test if the deleted web entry is imported."""
+
+    def find_spec(self, fullname: str, path: Any = None, target: Any = None) -> None:
+        if fullname == "deeppyro.web.launch":
+            raise AssertionError("the TUI entry point must not import the web launch module")
+        return None
+
+
 @pytest.fixture(autouse=True)
 def _isolate(monkeypatch: pytest.MonkeyPatch) -> None:
     import deeppyro.paths
 
     monkeypatch.setattr(deeppyro.paths, "migrate_legacy_layout", lambda: None)
     FakeApp.instances.clear()
+    sys.modules.pop("deeppyro.web.launch", None)
 
 
-def test_splash_f1_launches_the_loopback_web_host(
+def test_tui_entry_point_builds_the_app_and_returns_zero(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import deeppyro.tui.app as app_module
-    import deeppyro.web.launch as launch_module
-
-    captured: dict[str, Any] = {}
-
-    def fake_launch(**kwargs: Any) -> int:
-        captured.update(kwargs)
-        return 0
 
     monkeypatch.setattr(app_module, "DeepPyroApp", FakeApp)
-    monkeypatch.setattr(launch_module, "launch", fake_launch)
-    FakeApp.result = "web"
 
     code = main_module.main(["--cwd", "D:/work", "--provider", "deepseek", "--model", "m1"])
 
@@ -54,47 +56,42 @@ def test_splash_f1_launches_the_loopback_web_host(
         "model": "m1",
         "resume": None,
     }
-    assert captured == {
-        "cwd": "D:/work",
-        "session_id": None,
-        "provider": "deepseek",
-        "model": "m1",
-        "open_browser": True,
-    }
 
 
-def test_terminal_entry_point_returns_zero_without_starting_the_web_host(
+def test_resume_session_is_forwarded_to_the_app(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import deeppyro.tui.app as app_module
-    import deeppyro.web.launch as launch_module
 
     monkeypatch.setattr(app_module, "DeepPyroApp", FakeApp)
 
-    def forbidden(**kwargs: Any) -> int:  # pragma: no cover - must not run
-        raise AssertionError("the terminal entry point must not launch the web host")
+    assert main_module.main(["--resume", "sess_123"]) == 0
+    assert FakeApp.instances[0].kwargs["resume"] == "sess_123"
 
-    monkeypatch.setattr(launch_module, "launch", forbidden)
-    FakeApp.result = "terminal"
+
+def test_boot_failure_exit_code_comes_from_the_app(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import deeppyro.tui.app as app_module
+
+    class BrokenApp(FakeApp):
+        def run(self) -> Any:
+            raise RuntimeError("terminal is broken")
+
+    monkeypatch.setattr(app_module, "DeepPyroApp", BrokenApp)
+
+    with pytest.raises(RuntimeError, match="terminal is broken"):
+        main_module.main([])
+
+
+def test_a_stale_web_result_no_longer_hands_off_to_a_web_host(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A leftover run() marker must not resurrect the deleted browser entry."""
+    import deeppyro.tui.app as app_module
+
+    monkeypatch.setattr(app_module, "DeepPyroApp", FakeApp)
+    FakeApp.result = "web"
+    monkeypatch.setattr(sys, "meta_path", [_ForbiddenWebLaunch(), *sys.meta_path])
 
     assert main_module.main([]) == 0
-
-
-def test_splash_web_launch_forwards_the_resume_session(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import deeppyro.tui.app as app_module
-    import deeppyro.web.launch as launch_module
-
-    captured: dict[str, Any] = {}
-
-    def fake_launch(**kwargs: Any) -> int:
-        captured.update(kwargs)
-        return 7
-
-    monkeypatch.setattr(app_module, "DeepPyroApp", FakeApp)
-    monkeypatch.setattr(launch_module, "launch", fake_launch)
-    FakeApp.result = "web"
-
-    assert main_module.main(["--resume", "sess_123"]) == 7
-    assert captured["session_id"] == "sess_123"

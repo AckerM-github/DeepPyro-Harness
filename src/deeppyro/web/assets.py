@@ -668,7 +668,7 @@ APP_JS = """/* Deeppyro Web frontend: vanilla ES2020, no dependencies, no build 
   function bootstrap() {
     if (!token) {
       setConnection('offline', 'missing token');
-      showNotice('Missing access token. Reopen the URL printed by python -m deeppyro.web.', 'error');
+      showNotice('Missing access token. Restart the desktop app.', 'error');
       ui.send.disabled = true;
       ui.stop.disabled = true;
       ui.input.disabled = true;

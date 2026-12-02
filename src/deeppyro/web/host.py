@@ -1,9 +1,9 @@
 """Process entry point for the host-only web UI.
 
-WebHost is the one-call seam the TUI splash will use later: await
+WebHost is the one-call seam the desktop shell embeds: await
 WebHost.start(...) boots (or adopts) the plugin kernel, starts the loopback
 HTTP host on an ephemeral port, attaches a session and returns the URL with
-the per-process bearer token. It is also what python -m deeppyro.web runs.
+the per-process bearer token. There is no standalone browser entry point.
 
 Nothing here is a second agent implementation: the session host in service.py
 streams the same NativeAgentHost that the TUI uses.

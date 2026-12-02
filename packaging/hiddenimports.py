@@ -26,7 +26,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SRC_ROOT = REPO_ROOT / "src"
 PACKAGE_ROOT = SRC_ROOT / "deeppyro"
 LAUNCHER = Path(__file__).resolve().with_name("launcher.py")
+DESKTOP_LAUNCHER = Path(__file__).resolve().with_name("desktop_launcher.py")
 CORE_BUNDLE = PACKAGE_ROOT / "bundles" / "core" / "bundle.toml"
+#: The Vite build the desktop window loads; a build artifact, not source.
+WEB_UI_STATIC = PACKAGE_ROOT / "web" / "ui" / "static"
 
 #: Modules imported only through strings, attributes or hidden flags.
 DYNAMIC_HIDDENIMPORTS: tuple[str, ...] = (
@@ -61,6 +64,11 @@ EXCLUDES: tuple[str, ...] = (
     "tkinter",
     "wheel",
 )
+
+#: Desktop shell packages whose data/binaries need ``collect_all``.
+DESKTOP_PACKAGES: tuple[str, ...] = ("webview", "pythonnet")
+#: Modules reached only through pywebview/pythonnet runtime dispatch.
+DESKTOP_SHELL_MODULES: tuple[str, ...] = ("clr", "clr_loader", "pythonnet")
 
 _BUNDLE_FILE = "bundle.toml"
 _PLUGIN_FILE = "plugin.toml"
@@ -259,6 +267,14 @@ def _site_package(name: str) -> Path | None:
     return Path(next(iter(spec.submodule_search_locations)))
 
 
+def _module_available(name: str) -> bool:
+    """Whether a module is importable here (locates it, never imports it)."""
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def data_files(*, package_root: str | os.PathLike[str] = PACKAGE_ROOT) -> list[tuple[str, str]]:
     """``(source, destination)`` pairs for data the runtime reads at boot.
 
@@ -266,7 +282,11 @@ def data_files(*, package_root: str | os.PathLike[str] = PACKAGE_ROOT) -> list[t
     ``deeppyro.runtime_env.data_path`` prepends.
     """
     root = Path(package_root)
-    items: list[tuple[str, str]] = [(str(root / "bundles" / "core" / _BUNDLE_FILE), "bundles/core")]
+    items: list[tuple[str, str]] = [
+        (str(root / "bundles" / "core" / _BUNDLE_FILE), "bundles/core"),
+        # Textual resolves CSS_PATH next to the App's module: deeppyro/tui/theme.tcss.
+        (str(root / "tui" / "theme.tcss"), "deeppyro/tui"),
+    ]
     certifi = _site_package("certifi")
     if certifi is not None and (certifi / "cacert.pem").is_file():
         items.append((str(certifi / "cacert.pem"), "certifi"))
@@ -276,19 +296,122 @@ def data_files(*, package_root: str | os.PathLike[str] = PACKAGE_ROOT) -> list[t
     return items
 
 
-def summary(*, include_plugins: bool = False) -> str:
+def web_ui_static_dir(*, static_dir: str | os.PathLike[str] = WEB_UI_STATIC) -> Path:
+    """The built React SPA the desktop window loads, or a build-time error.
+
+    ``src/deeppyro/web/ui/static`` is a Vite artifact, not source: a checkout
+    that never ran ``pnpm build`` must fail here with an actionable message
+    instead of freezing an exe whose UI answers 503.
+    """
+    root = Path(static_dir)
+    if not (root / "index.html").is_file():
+        raise FileNotFoundError(
+            f"web UI bundle missing: {root / 'index.html'} does not exist. "
+            "Build it first: cd web && pnpm install && pnpm build"
+        )
+    return root
+
+
+def desktop_dependencies() -> list[str]:
+    """Installed desktop-shell packages whose data/binaries must be collected.
+
+    ``webview`` ships the WebView2 .NET assemblies and ``pythonnet`` the CLR
+    loader as package data, so PyInstaller analysis alone would drop them.
+    """
+    return [name for name in DESKTOP_PACKAGES if _module_available(name)]
+
+
+def desktop_hiddenimports(*, include_plugins: bool = False) -> list[str]:
+    """Hidden imports for the windowed desktop build (TUI list plus the shell).
+
+    The shell modules are reached only through pywebview's platform dispatch
+    and pythonnet's CLR bootstrap, so they are listed explicitly -- but only
+    when installed, because a dry run without the desktop extra must pass.
+    """
+    modules = set(collect_hiddenimports(include_plugins=include_plugins))
+    if _module_available("webview"):
+        modules.update({"webview", "webview.platforms.winforms"})
+    modules.update(name for name in DESKTOP_SHELL_MODULES if _module_available(name))
+    return sorted(modules)
+
+
+def web_ui_brand_dir(*, package_root: str | os.PathLike[str] = PACKAGE_ROOT) -> Path:
+    """The shared brand files ``web/ui/server.py`` mounts at ``/brand``.
+
+    ``ASSET_DIR = Path(__file__).with_name("assets")`` is a sibling of the SPA
+    directory and is mounted unconditionally, so a frozen build that omits it
+    crashes while composing the ASGI app instead of answering 503.
+    """
+    root = Path(package_root) / "web" / "ui" / "assets"
+    if not root.is_dir():
+        raise FileNotFoundError(f"web UI brand assets missing: {root} does not exist")
+    return root
+
+
+def desktop_assets_dir(*, package_root: str | os.PathLike[str] = PACKAGE_ROOT) -> Path:
+    """Icons the desktop window and the frozen exe load at runtime.
+
+    ``desktop/app.py`` reads ``assets/dpyro.ico`` through
+    ``Path(__file__).with_name("assets")``, so the directory has to land at
+    ``deeppyro/desktop/assets`` inside the frozen tree.
+    """
+    root = Path(package_root) / "desktop" / "assets"
+    if not (root / "dpyro.ico").is_file():
+        raise FileNotFoundError(
+            f"desktop icon missing: {root / 'dpyro.ico'} does not exist. "
+            "Generate it first: .venv\\Scripts\\python.exe packaging\\render_icon.py"
+        )
+    return root
+
+
+def desktop_data_files(
+    *,
+    package_root: str | os.PathLike[str] = PACKAGE_ROOT,
+    static_dir: str | os.PathLike[str] = WEB_UI_STATIC,
+) -> list[tuple[str, str]]:
+    """``data_files`` plus the SPA bundle, under the package-relative path.
+
+    ``deeppyro/web/ui/static`` mirrors ``web/ui/server.py``'s
+    ``STATIC_DIR = Path(__file__).with_name("static")`` and
+    ``deeppyro/web/ui/assets`` mirrors its ``ASSET_DIR``: in a frozen onedir
+    build ``__file__`` is ``_internal/deeppyro/web/ui/server.py``.
+    """
+    static = web_ui_static_dir(static_dir=static_dir)
+    brand = web_ui_brand_dir(package_root=package_root)
+    icons = desktop_assets_dir(package_root=package_root)
+    return [
+        *data_files(package_root=package_root),
+        (str(static), "deeppyro/web/ui/static"),
+        (str(brand), "deeppyro/web/ui/assets"),
+        (str(icons), "deeppyro/desktop/assets"),
+    ]
+
+
+def summary(*, include_plugins: bool = False, product: str = "tui") -> str:
     """Human-readable build input summary (``build.ps1 -DryRun``)."""
     targets = bundle_targets(CORE_BUNDLE)
-    hidden = collect_hiddenimports(include_plugins=include_plugins)
-    datas = data_files()
-    return "\n".join(
-        [
+    if product == "desktop":
+        hidden = desktop_hiddenimports(include_plugins=include_plugins)
+        datas = desktop_data_files()
+        collected = ", ".join(desktop_dependencies()) or "none installed"
+        lines = [
+            "product         : desktop (windowed)",
+            f"core bundle rows : {len(targets)} targets, {len(core_bundle_modules())} modules",
+            f"hiddenimports   : {len(hidden)} modules",
+            f"collected       : {collected}",
+            f"datas           : {len(datas)} entries",
+        ]
+    elif product == "tui":
+        hidden = collect_hiddenimports(include_plugins=include_plugins)
+        datas = data_files()
+        lines = [
             f"core bundle rows : {len(targets)} targets, {len(core_bundle_modules())} modules",
             f"hiddenimports   : {len(hidden)} modules",
             f"datas           : {len(datas)} entries",
-            *[f"  {dest}" for _source, dest in datas],
         ]
-    )
+    else:
+        raise ValueError(f"unknown product {product!r}: expected tui or desktop")
+    return "\n".join([*lines, *[f"  {dest}" for _source, dest in datas]])
 
 
 def missing_core_modules(**kwargs: Any) -> list[str]:
@@ -299,22 +422,32 @@ def missing_core_modules(**kwargs: Any) -> list[str]:
 
 __all__ = [
     "CORE_BUNDLE",
+    "DESKTOP_LAUNCHER",
+    "DESKTOP_PACKAGES",
+    "DESKTOP_SHELL_MODULES",
     "DYNAMIC_HIDDENIMPORTS",
     "EXCLUDES",
     "LAUNCHER",
     "PACKAGE_ROOT",
     "REPO_ROOT",
     "SRC_ROOT",
+    "WEB_UI_STATIC",
     "bundle_targets",
     "collect_hiddenimports",
     "core_bundle_modules",
     "data_files",
     "default_bundles_dir",
     "default_plugins_dir",
+    "desktop_assets_dir",
+    "desktop_data_files",
+    "desktop_dependencies",
+    "desktop_hiddenimports",
     "discover_bundles",
     "discover_plugin_dirs",
     "missing_core_modules",
     "module_name",
     "plugin_dir_targets",
     "summary",
+    "web_ui_brand_dir",
+    "web_ui_static_dir",
 ]

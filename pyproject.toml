@@ -17,6 +17,9 @@ dependencies = [
   "uvicorn>=0.54.0",
 ]
 
+[project.optional-dependencies]
+desktop = ["pywebview>=5"]
+
 [dependency-groups]
 dev = [
   "pytest>=8.3",
@@ -33,6 +36,9 @@ build-backend = "hatchling.build"
 [project.scripts]
 dpyro = "deeppyro.tui.main:main"
 deeppyro = "deeppyro.tui.main:main"
+
+[project.gui-scripts]
+deeppyro-desktop = "deeppyro.desktop.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/deeppyro"]

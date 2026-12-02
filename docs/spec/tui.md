@@ -12,8 +12,8 @@
 - `dpyro`（无参数）→ 全屏 Textual TUI；先显示 splash，用户选择入口。
 - `dpyro PROMPT` / `dpyro --headless` → headless 一次性运行（见 [headless.md](headless.md)），**不**进入 TUI。
 - splash 的两个入口：
-  - **F1 = Web**：本进程转为 loopback Web 宿主（`deeppyro.web.launch.launch`），打印带 token 的 URL；
-  - **F2 / Enter / Escape = Terminal**：进入终端 TUI。
+  - 启动页是纯品牌页：显示 wordmark，按任意键（或 Enter/Escape）进入终端界面，不再有 F1/F2 分流。
+  
 - Web 宿主只监听 `127.0.0.1`（无远程、无 TLS），细节见 [web.md](web.md)；不另做 Electron/桌面壳。
 - 0.3.0 起 TUI 只驱动 native 运行时（`AgentLoop` + schema 1 会话）；旧 v4 TUI 路径与
   `DEEPPYRO_TUI_NATIVE` 开关已删除，没有第二套事件/会话实现。
@@ -79,17 +79,17 @@ inputTokens（经 `TraceExportSink` 的 tap）。没有 trace sink 时显示不�
 
 `src/deeppyro/tui/screens/splash.py`：
 
-- docstring：`F1 opens the loopback web host, F2 (or Enter/Escape) opens the terminal UI`；
-- `_HINT = "F1 web · F2 terminal"`；`SplashScreen(ModalScreen[str | None])`；
+- docstring：`startup splash is a brand page; any key continues to the terminal UI`；
+- `_HINT` 已删除（0.4.0 移除 F1/F2 提示）；`SplashScreen(ModalScreen[str | None])`；
 - 绑定：`f1 → start_web`、`f2 → start_terminal`、`escape/enter → start_terminal`
   （f2/enter/escape 的按钮不常显）；
 - 字标逐行揭示，`REVEAL_INTERVAL = 0.04`；小窗口用紧凑字标（`FULL_MIN_WIDTH = 72`、
   `FULL_MIN_HEIGHT = 24`）；
 - `action_start_web` 以结果 `"web"` 关闭 splash；`tui/main.py` 随后把进程交给
-  `deeppyro.web.launch.launch(open_browser=True)`（CLI 的 `python -m deeppyro.web` 与其
-  共享 `serve()`）；无法拉起浏览器时只打印 URL。
+  （0.4.0 删除：TUI 不再启动 Web 宿主，WebHost 只由桌面应用拉起）
+  。
 - TUI 运行时装配异常时 splash 保持打开，`set_notice()` 在入口提示上方显示
-  `failed to start: ...`；F1 仍可启动独立的 Web 宿主，避免终端 runtime 的失败连带
+  `failed to start: ...`；启动页装配失败时保留错误行，按任意键重试或退出
   封死 Web 入口。
 
 Web 宿主是**宿主外壳**（`WebHostPlugin`，provide=`web`），不是第二个 agent；它由 launcher/宿主
@@ -171,7 +171,7 @@ schema 1 没有 hook journal，观察只在 boot 之后可用。
 
 ## 11. 已知限制
 
-- Web 运行时（splash F1）不支持 team 预设（409）；也没有审批 UI，需要审批的工具直接拒绝。
+- （0.4.0 起删除 F1 Web 入口，该条不再适用。）
 - 上下文用量指示依赖 `TraceExportSink`；没有 trace sink 时显示不可用。
 - `/hooks` 仅 boot 之后可用，且只观察已注册的 native hook；不存在 v4 hook journal 视图。
 - 任务/团队/子代理的 usage 只落 trace，不合并进父会话。
@@ -183,5 +183,5 @@ schema 1 没有 hook journal，观察只在 boot 之后可用。
   `test_headless`、`test_splash`、`test_main_entry`、`test_runtime_native`、`test_native_only_guard`）。
 - 界面快照：`pytest tests/tui/test_app_behavior_snapshot.py`。
 - 改事件映射同时改 `native_hooks.py`、本文件 §4 与对应测试；不要重新引入 v4 记录器。
-- 源码出处：`tui/main.py`（CLI/splash 分流）、`tui/screens/splash.py`（F1/F2）、
+- 源码出处：`tui/main.py`（CLI/splash 分流）、`tui/screens/splash.py`（品牌页）、
   `tui/native_hooks.py`（映射）、`builtin/commands_builtin.py`（命令表）。

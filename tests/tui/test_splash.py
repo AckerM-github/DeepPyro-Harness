@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from textual.app import App, ComposeResult
 from textual.widgets import Static
 
@@ -52,7 +53,7 @@ def test_compact_wordmark_is_one_plain_line() -> None:
     assert line.spans
 
 
-async def test_splash_reveals_rows_and_f2_dismisses_to_the_terminal() -> None:
+async def test_splash_reveals_rows_and_any_key_dismisses_to_the_chat() -> None:
     app = SplashHost(version="0.1.0", cwd="D:/work", provider="fake", model="fake-1")
     async with app.run_test(size=(100, 32)) as pilot:
         await pilot.pause(0.05)
@@ -66,9 +67,9 @@ async def test_splash_reveals_rows_and_f2_dismisses_to_the_terminal() -> None:
         assert screen.line_count == len(full.splitlines())
         assert "python core · terminal UI" in full
         assert "fake · fake-1" in full
-        assert "F1 web · F2 terminal" in full
+        assert "press any key to start" in full
 
-        await pilot.press("f2")
+        await pilot.press("space")
         await pilot.pause(0.2)
         assert not isinstance(app.screen, SplashScreen)
         assert app.result == "terminal"
@@ -103,7 +104,7 @@ async def test_set_runtime_fills_the_boot_line() -> None:
         assert "D:/code/deeppyro" in text
 
 
-async def test_notice_keeps_the_entry_points_visible_after_a_boot_failure() -> None:
+async def test_notice_stays_visible_until_the_user_dismisses_the_splash() -> None:
     app = SplashHost(version="0.1.0", cwd="D:/work")
     async with app.run_test(size=(100, 32)) as pilot:
         await pilot.pause(0.1)
@@ -114,14 +115,15 @@ async def test_notice_keeps_the_entry_points_visible_after_a_boot_failure() -> N
 
         text = screen.visible_text()
         assert "failed to start: LockedError" in text
-        assert "F1 web" in text
+        assert "press any key to start" in text
 
-        await pilot.press("f1")
+        await pilot.press("space")
         await pilot.pause(0.2)
-        assert app.result == "web"
+        assert not isinstance(app.screen, SplashScreen)
+        assert app.result == "terminal"
 
 
-async def test_splash_stays_open_until_an_entry_point_is_chosen() -> None:
+async def test_splash_stays_open_until_any_key_dismisses_it() -> None:
     app = SplashHost(version="0.1.0", cwd="D:/work")
     async with app.run_test(size=(100, 32)) as pilot:
         await pilot.pause(2.4)
@@ -129,25 +131,21 @@ async def test_splash_stays_open_until_an_entry_point_is_chosen() -> None:
         assert isinstance(screen, SplashScreen)
         assert screen.line_count == len(screen.visible_text().splitlines())
 
-        # Arbitrary keys no longer dismiss the splash: the entry point is a
-        # deliberate choice because F1 hands the process to the web host.
-        await pilot.press("space")
-        await pilot.pause(0.1)
-        assert isinstance(app.screen, SplashScreen)
-
         await pilot.press("enter")
         await pilot.pause(0.2)
         assert not isinstance(app.screen, SplashScreen)
         assert app.result == "terminal"
 
 
-async def test_splash_f1_selects_the_web_entry_point() -> None:
+@pytest.mark.parametrize("key", ["space", "enter", "escape", "f1", "f2", "x"])
+async def test_any_key_dismisses_the_splash_into_the_chat(key: str) -> None:
     app = SplashHost(version="0.1.0", cwd="D:/work")
     async with app.run_test(size=(100, 32)) as pilot:
         await pilot.pause(0.1)
         assert isinstance(app.screen, SplashScreen)
 
-        await pilot.press("f1")
+        await pilot.press(key)
         await pilot.pause(0.2)
         assert not isinstance(app.screen, SplashScreen)
-        assert app.result == "web"
+        # The legacy entry-point markers are gone: every dismissal is terminal.
+        assert app.result == "terminal"

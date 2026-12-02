@@ -64,6 +64,31 @@ def test_data_entries_point_at_real_paths() -> None:
     assert all(not Path(dest).is_absolute() for dest in destinations)
 
 
+def test_data_files_carry_every_tui_asset() -> None:
+    """Textual resolves CSS_PATH next to app.py: a frozen tree must carry theme.tcss."""
+    module = _generator()
+    tui_dir = ROOT / "src" / "deeppyro" / "tui"
+    assets = sorted(
+        path.relative_to(tui_dir).as_posix()
+        for path in tui_dir.rglob("*")
+        if path.is_file() and path.suffix == ".tcss"
+    )
+    assert assets == ["theme.tcss"]
+    entries = {dest: source for source, dest in module.data_files()}
+    assert entries["deeppyro/tui"] == str(tui_dir / "theme.tcss")
+
+
+def test_desktop_data_files_carry_the_spa_the_brand_and_the_icon() -> None:
+    """server.py mounts STATIC_DIR/ASSET_DIR; app.py loads desktop/assets/dpyro.ico."""
+    module = _generator()
+    entries = module.desktop_data_files()
+    assert [source for source, _dest in entries if not Path(source).exists()] == []
+    destinations = [dest for _source, dest in entries]
+    assert "deeppyro/web/ui/static" in destinations
+    assert "deeppyro/web/ui/assets" in destinations
+    assert "deeppyro/desktop/assets" in destinations
+
+
 def test_path_like_targets_never_become_hidden_imports() -> None:
     module = _generator()
     assert module.module_name("deeppyro.builtin.llm:LlmPlugin") == "deeppyro.builtin.llm"

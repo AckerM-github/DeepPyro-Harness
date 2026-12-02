@@ -28,6 +28,9 @@ if MODE not in ("onedir", "onefile"):
     raise SystemExit(f"unknown DEEPPYRO_FREEZE_MODE={MODE!r}: expected onedir or onefile")
 
 NAME = os.environ.get("DEEPPYRO_FREEZE_NAME", "dpyro").strip() or "dpyro"
+# Same brand icon as the desktop product: the TUI exe shows it in Explorer,
+# the Start menu and the taskbar's console window.
+ICON = str(inputs.desktop_assets_dir() / "dpyro.ico")
 # Freezing plugin code is opt-in: it conflicts with installing plugins into an
 # already-built executable, and plugin packages carry their own _vendor deps.
 INCLUDE_PLUGINS = os.environ.get("DEEPPYRO_FREEZE_PLUGINS", "0") == "1"
@@ -66,6 +69,7 @@ if MODE == "onefile":
         upx_exclude=[],
         runtime_tmpdir=None,
         console=True,
+        icon=ICON,
         disable_windowed_traceback=False,
         argv_emulation=False,
         target_arch=None,
@@ -84,6 +88,7 @@ else:
         strip=False,
         upx=False,
         console=True,
+        icon=ICON,
         disable_windowed_traceback=False,
         argv_emulation=False,
         target_arch=None,

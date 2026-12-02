@@ -143,24 +143,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             model=args.model,
             resume=args.resume,
         )
-        result = app.run()
-        if result == "web":
-            from deeppyro.web.launch import launch
-
-            try:
-                return launch(
-                    cwd=args.cwd,
-                    session_id=args.resume,
-                    provider=args.provider,
-                    model=args.model,
-                    open_browser=True,
-                )
-            except Exception as exc:  # noqa: BLE001 - report instead of a bare traceback
-                print(
-                    f"error: failed to start the web UI: {type(exc).__name__}: {exc}",
-                    file=sys.stderr,
-                )
-                return 1
+        # The TUI is a standalone product: there is no web hand-off any more.
+        app.run()
         return 0
 
     if args.resume:

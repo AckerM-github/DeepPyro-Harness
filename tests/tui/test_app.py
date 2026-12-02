@@ -526,7 +526,7 @@ async def test_plugins_command_opens_the_plugin_manager() -> None:
         assert not isinstance(app.screen, PluginScreen)
 
 
-async def test_splash_screen_waits_for_the_terminal_entry_point() -> None:
+async def test_splash_screen_dismisses_to_the_prompt_on_any_key() -> None:
     from deeppyro.tui.screens.splash import SplashScreen
 
     app = DeepPyroApp(runtime_factory=_make_runtime, splash=True)
@@ -537,16 +537,13 @@ async def test_splash_screen_waits_for_the_terminal_entry_point() -> None:
         # The runtime line is filled in once the fake runtime is booted.
         assert "fake · fake-1" in splash.full_text()
         await pilot.press("space")
-        await pilot.pause(0.1)
-        assert isinstance(app.screen, SplashScreen)
-        await pilot.press("f2")
         await pilot.pause(0.2)
         assert not isinstance(app.screen, SplashScreen)
         assert app._prompt is not None
         assert app._prompt.has_focus
 
 
-async def test_boot_failure_keeps_the_splash_and_f1_available() -> None:
+async def test_boot_failure_keeps_the_splash_and_its_notice_visible() -> None:
     from deeppyro.tui.screens.splash import SplashScreen
 
     async def failing_runtime(app: Any) -> Any:
@@ -558,9 +555,11 @@ async def test_boot_failure_keeps_the_splash_and_f1_available() -> None:
         assert isinstance(app.screen, SplashScreen)
         assert "failed to start: RuntimeError: provider exploded" in app.screen.full_text()
 
-        await pilot.press("f1")
+        await pilot.press("space")
         await pilot.pause(0.2)
-    assert app.return_value == "web"
+        assert not isinstance(app.screen, SplashScreen)
+    # The splash no longer hands the process to a web host.
+    assert app.return_value is None
 
 
 async def _submit(app: Any, pilot: Any, text: str) -> None:

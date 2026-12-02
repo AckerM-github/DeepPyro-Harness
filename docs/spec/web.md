@@ -1,4 +1,4 @@
-# Web UI 宿主规格（React SPA + 回环 JSON API）
+# Web 宿主规格（桌面应用内嵌；React SPA + 回环 JSON API）
 
 > **状态**：现行（0.3.0 · React SPA） · **层级**：功能规格 · **最后核对**：2026-11-20
 > 实现事实以 `src/deeppyro/web/`、`web/` 与 `tests/web/` 为准；本文件描述对外契约与静态产物边界。
@@ -15,7 +15,7 @@ Web UI 是 native 运行时的**浏览器外壳**，不是第二个 agent：
 - 0.3.0 范围内：React/Vite 单页应用、conversation-first 工作台（左栏会话、中栏对话、右侧
   详情抽屉默认关闭）、流式聊天气泡、语义化工具卡与折叠过程层、审批条（once/session 两种
   scope）、排队条、计划进度条、composer 宿主控件（模型/权限/上下文用量）、快速切换器、
-  目录选择器、slash 命令、全屏设置面板、TUI splash F1 与 `python -m deeppyro.web` 两种入口、
+  目录选择器、slash 命令、全屏设置面板、桌面应用内嵌启动（pywebview 窗口加载带 token 的回环地址）、
   会话级 Agent team 开关与 composer 上方常驻 team 状态条（成员/共享任务）、`/team on|off|status`、web 测试。
 - 0.3.0 范围外：多会话并行、远程/TLS、team 成员/任务写操作（浏览器只提供开关与只读投影）、附件上传、压缩 UI、
   移动优先布局、消息编辑/重新生成、会话内全文搜索、退出命令（关页面或 Ctrl-C）。
@@ -23,7 +23,7 @@ Web UI 是 native 运行时的**浏览器外壳**，不是第二个 agent：
 硬约束：
 
 1. **只监听回环**：只接受 `127.0.0.1`/`localhost`（统一归一化为 `127.0.0.1`），不提供任何外部
-   绑定、TLS 或反向代理模式。`python -m deeppyro.web --host` 传入其它值直接 `parser.error`。
+   绑定、TLS 或反向代理模式。`WebHost` 的 `host` 参数 传入其它值直接 `parser.error`。
 2. **同源资产、无 CDN**：脚本、样式、字体、图标全部由本进程提供；构建产物随 Python 包发布，
    页面不引用任何外部 URL。
 3. **浏览器不执行 Python、不写配置**：命令与设置全部经 JSON API 在 Python 侧执行；浏览器不持有
@@ -455,7 +455,7 @@ python -m deeppyro.web --host 127.0.0.1 --port 0 --cwd PATH [--session ID] [--pr
 - `/api/ui/fs/*` 只读目录列举（不创建/删除/重命名），且只在回环同源下可用。
 - `ui=False` 的 stdlib 宿主仍存在，但没有 SPA shell/commands/settings/approvals；生产 launcher
   默认 `ui=True`。
-- 浏览器需要 ES2020+、`EventSource`、`fetch`。
+- WebView2（Chromium 内核）满足 ES2020+、`EventSource`、`fetch`。
 
 ## 12. 测试与验证
 
@@ -483,3 +483,11 @@ python -m deeppyro.web --host 127.0.0.1 --port 0 --cwd PATH [--session ID] [--pr
 
 构建产物缺失时 `test_frontend.py` 直接失败，提示先 `cd web && pnpm build`；wheel 内容由
 `tests/web/test_frontend.py` 的打包配置断言与发布前手工检查共同保证。
+
+
+## 0.4.0 变更（浏览器入口移除）
+
+0.4.0 起没有公开 CLI：`python -m deeppyro.web` 与 TUI splash F1 均已删除；`deeppyro.web`
+退化为内部库。桌面应用（`deeppyro.desktop`）在主线程建 pywebview 窗口，后台线程运行
+`WebHost.start(ui=True)`，就绪后 `load_url(host.url)`；窗口关闭时 `await host.stop()`。
+安全模型不变：只绑回环、token 换 HttpOnly cookie、Host/Origin 校验。

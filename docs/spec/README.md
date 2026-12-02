@@ -6,7 +6,7 @@
 > 权威契约：native schema 1 + ADR。与 ADR 冲突时以 ADR 为准；与 schema 冲突时以 schema 为准。
 
 0.3.0 是 native-only 硬切：产品只读写 [native/schema.md](../native/schema.md) 的 schema 1，只有一条 native `AgentLoop`，
-TUI、headless 和回环 Web UI 三个入口共用同一 runtime。v4 会话栈、v4 loop、projection、session_query、
+TUI 与桌面应用共用同一 runtime；headless 是 TUI 的运行模式。v4 会话栈、v4 loop、projection、session_query、
 `core.wire`、`dpyro migrate` 与四个 0.2.0 回退开关已删除，旧 `session.v4.jsonl` 不再可读。
 本目录不再有“v4 过渡”“native 默认但可回退”这类状态；每篇文档只描述当前唯一路径。
 
@@ -64,12 +64,12 @@ TUI、headless 和回环 Web UI 三个入口共用同一 runtime。v4 会话栈�
 | [skills.md](skills.md) | skills | `现行（0.3.0）` | 只读加载 |
 | [subagent.md](subagent.md) | 子 agent | `现行（0.3.0）` | 子会话 `origin=subagent` + `parent_id`/`delegation_depth` |
 | [team.md](team.md) | 团队 | `现行（0.3.0）` | native 子会话与 `plugin.team.*` 事实 |
-| [tui.md](tui.md) | TUI 总览 | `现行（0.3.0）` | native 交互路径；splash F1=Web、F2/Enter=终端 |
+| [tui.md](tui.md) | TUI 总览 | `现行（0.3.0）` | native 交互路径；splash 为品牌页、按任意键进入 |
 | [tui-slots.md](tui-slots.md) | TUI slots | `现行（0.3.0）` | layer E |
 | [tui-contributions.md](tui-contributions.md) | TUI 贡献 | `现行（0.3.0）` | |
 | [tui-input.md](tui-input.md) | TUI 输入 | `现行（0.3.0）` | |
 | [tui-widgets.md](tui-widgets.md) | TUI widgets | `现行（0.3.0）` | |
-| [web.md](web.md) | Web UI 宿主 | `现行（0.3.0）` | React SPA 静态产物 + 回环 JSON API/SSE；TUI splash F1 或 `python -m deeppyro.web` 启动 |
+| [web.md](web.md) | 桌面应用内嵌宿主 | `现行（0.4.0）` | React SPA 静态产物 + 回环 JSON API/SSE；由桌面应用（pywebview/WebView2）启动，无浏览器入口 |
 
 ## 4. 历史材料（非契约）
 

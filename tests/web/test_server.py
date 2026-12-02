@@ -566,15 +566,6 @@ def test_plugin_config_defaults_loopback_only() -> None:
     assert config.autostart is False
 
 
-def test_cli_refuses_non_loopback_host() -> None:
-    from deeppyro.web.__main__ import main
-
-    with pytest.raises(SystemExit):
-        main(["--host", "0.0.0.0"])
-    with pytest.raises(SystemExit):
-        main(["--host", "192.168.0.5"])
-
-
 # ---------------------------------------------------------------------------
 # protocol and import guards
 # ---------------------------------------------------------------------------
